@@ -1,8 +1,8 @@
 import { RoundedBox, Text } from '@react-three/drei';
-import type { ThreeEvent } from '@react-three/fiber';
 import { FRONT_Z } from './layout';
 import { PALETTE, dim } from './palette';
 import { LABEL_FONT } from './fonts';
+import { usePress } from '../../../../shared/usePress';
 
 interface SwitchProps {
   x: number;
@@ -26,18 +26,17 @@ export function Switch({ x, y, w, h, on, power, label, offOn, onToggle, resume }
   const nub = power ? PALETTE.switchNub : dim(PALETTE.switchNub, 0.4);
   const ink = power ? PALETTE.keyNum : dim(PALETTE.keyNum, 0.3);
 
-  const tap = (e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
+  const tap = usePress(() => {
     resume();
     onToggle();
-  };
+  });
 
   return (
     // sit in FRONT of the white strip (its front face is ~FRONT_Z+0.03) so the track + labels
     // are not occluded by it
     <group position={[x, y, FRONT_Z + 0.04]}>
       {/* dark recessed track */}
-      <RoundedBox args={[w, h, 0.05]} radius={0.04} smoothness={3} onPointerDown={(e) => e.stopPropagation()} onPointerUp={tap} onPointerCancel={tap}>
+      <RoundedBox args={[w, h, 0.05]} radius={0.04} smoothness={3} {...tap}>
         <meshStandardMaterial color={PALETTE.switchTrack} metalness={0.3} roughness={0.6} />
       </RoundedBox>
       {/* the sliding silver nub */}

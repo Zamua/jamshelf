@@ -1,4 +1,4 @@
-import { useThree, type ThreeEvent } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { RoundedBox, Text } from '@react-three/drei';
 import type { DeviceProps } from '../deviceProps';
 import { VOICES, VOICE_LABEL, type DrumVoice } from '../../domain/sequencer';
@@ -9,6 +9,7 @@ import { StepButton } from './StepButton';
 import { VoiceButton } from './VoiceButton';
 import { LevelKnob } from './LevelKnob';
 import { Knob } from './Knob';
+import { usePress } from '../../../../shared/usePress';
 
 // short button labels for the voice row
 const SHORT: Record<DrumVoice, string> = { BD: 'BD', SD: 'SD', LT: 'TOM', CP: 'CLAP', CH: 'CH', OH: 'OH', CB: 'CB', CY: 'CY' };
@@ -25,11 +26,10 @@ export function Device({ vm, handlers }: DeviceProps) {
   const row = vm.pattern[vm.selected];
   const playColor = vm.playing ? '#e0453a' : '#4a4d52';
 
-  const play = (e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
+  const play = usePress(() => {
     handlers.resume();
     handlers.onPlayStop();
-  };
+  });
 
   return (
     <group scale={scale}>
@@ -62,7 +62,7 @@ export function Device({ vm, handlers }: DeviceProps) {
 
       {/* START / STOP */}
       <group position={[PLAY.x, PLAY.y, FRONT_Z]}>
-        <RoundedBox args={[PLAY.w, PLAY.h, 0.1]} radius={0.05} smoothness={4} position={[0, 0, 0.05]} onPointerDown={(e) => e.stopPropagation()} onPointerUp={play} onPointerCancel={play}>
+        <RoundedBox args={[PLAY.w, PLAY.h, 0.1]} radius={0.05} smoothness={4} position={[0, 0, 0.05]} {...play}>
           <meshStandardMaterial color={vm.power ? PALETTE.cream : dim(PALETTE.cream, 0.4)} metalness={0.1} roughness={0.5} />
         </RoundedBox>
         <mesh position={[0, PLAY.h * 0.22, 0.11]}>

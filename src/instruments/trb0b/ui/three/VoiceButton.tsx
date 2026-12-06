@@ -1,9 +1,9 @@
 import { RoundedBox, Text } from '@react-three/drei';
-import type { ThreeEvent } from '@react-three/fiber';
 import type { DrumVoice } from '../../domain/sequencer';
 import { FRONT_Z, VOICE_ROW } from './layout';
 import { PALETTE, dim } from './palette';
 import { LABEL_FONT } from './fonts';
+import { usePress } from '../../../../shared/usePress';
 
 interface VoiceButtonProps {
   voice: DrumVoice;
@@ -22,11 +22,10 @@ export function VoiceButton({ voice, label, x, selected, hasHits, power, onSelec
   const base = !power ? dim(PALETTE.panel, 0.4) : selected ? PALETTE.orange : PALETTE.panel;
   const ink = !power ? PALETTE.inkDim : selected ? '#201203' : PALETTE.ink;
 
-  const tap = (e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
+  const tap = usePress(() => {
     resume();
     onSelect(voice);
-  };
+  });
 
   return (
     <group position={[x, VOICE_ROW.y, FRONT_Z]}>
@@ -35,9 +34,7 @@ export function VoiceButton({ voice, label, x, selected, hasHits, power, onSelec
         radius={0.04}
         smoothness={3}
         position={[0, 0, 0.04]}
-        onPointerDown={(e) => e.stopPropagation()}
-        onPointerUp={tap}
-        onPointerCancel={tap}
+        {...tap}
       >
         <meshStandardMaterial color={base} metalness={0.1} roughness={0.55} emissive={selected && power ? PALETTE.orange : '#000'} emissiveIntensity={selected && power ? 0.25 : 0} />
       </RoundedBox>

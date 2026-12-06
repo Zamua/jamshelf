@@ -9,7 +9,7 @@ sync directly. Design settled 2026-07-03 (see docs/RIG.md); this doc is the sync
 The occupancy model makes the state conflict-free by construction (this is the key idea):
 
 - **One player per instrument, hard-lock.** You grab an instrument (tap to focus it); while you hold
-  it nobody else can. Releasing (back button, disconnect, or ~1 min idle) frees it. So each device has
+  it nobody else can. Releasing (back button, disconnect, or ~1 min idle while someone else is in the jam) frees it. So each device has
   a **single writer** at any moment - no merge conflicts on a device's state.
 - **The device owns the memory, not the player.** Your sequence/loops stay on the device when you
   leave; the next person to grab it inherits them. State is keyed by device, not by who made it.
@@ -56,7 +56,7 @@ Two adapters behind the port:
 
 A `presence` heartbeat (~every few sec) carries `{peer, holding: deviceId|null}`. Claiming: on focus,
 broadcast a claim; if two claims race, lowest peer-id wins (deterministic) and the loser bounces back
-to the all-view. Release: on back/disconnect (heartbeat gap > ~10s) / idle (>~60s no input). The device
+to the all-view. Release: on back/disconnect (heartbeat gap > ~10s) / idle (>~60s no input, only while another player is present; a held drag counts as input). The device
 is then free for anyone to grab. Rendered as a colored presence chip on each held device.
 
 ## Phases

@@ -81,6 +81,8 @@ In rig mode the instruments lie scattered FLAT on the desk (`rigStore` placement
 between a top-down all-view and a focused instrument (tap to zoom in, swipe the empty margins to cycle
 next/prev, back to the all-view). `activeId` = the focused instrument. Because EVERY instrument stays
 mounted + audio-live (the mount-all architecture), the drum beat keeps rolling while you focus another.
+Leaving the rig stops its clock (locally only, so a jam's other players keep playing) and unplugs its
+patch cables.
 
 **Design direction (set 2026-07-03, applies to ALL future features).** New capabilities are added as
 NEW VIRTUAL DEVICES on the shelf, not as abstract "features": recording = a **Recorder** device you add

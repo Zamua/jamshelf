@@ -33,7 +33,20 @@ class FakeSync implements RigSync {
 }
 
 const rig: RigConfig = { instruments: ['hiclone'], placements: { hiclone: { x: 0, z: 0, yaw: 0 } } };
-const audio = { wire() {}, unwire() {} } as unknown as RigAudio;
+// The audio graph's cable set (the only part of RigAudio the session drives).
+class FakeAudio {
+  readonly wired = new Set<string>();
+  wire(id: string): void {
+    this.wired.add(id);
+  }
+  unwire(id: string): void {
+    this.wired.delete(id);
+  }
+  wiredDevices(): readonly string[] {
+    return [...this.wired];
+  }
+}
+const audio = new FakeAudio() as unknown as RigAudio;
 
 function mount(strict = false) {
   const syncs: FakeSync[] = [];
@@ -85,6 +98,30 @@ describe('useRigSession', () => {
     act(() => sync.deliver({ type: 'transport', state: 'stopped', bpm: 120 }));
     expect(transport.state()).toBe('stopped');
     expect(transport.position().bar).toBe(1);
+  });
+
+  it('leaving the rig stops its clock locally and unplugs every cable', () => {
+    const fake = new FakeAudio();
+    const transport = new Transport();
+    const syncs: FakeSync[] = [];
+    const connect = () => {
+      const s = new FakeSync();
+      syncs.push(s);
+      return s;
+    };
+    const patched: RigConfig = { ...rig, wires: ['hiclone'] };
+    const { rerender } = renderHook(
+      ({ r, uuid }: { r: RigConfig | null; uuid: string | null }) =>
+        useRigSession({ rig: r, rigUuid: uuid, live: false, audio: fake as unknown as RigAudio, transport, focused: null, onFocus: () => {}, connect }),
+      { initialProps: { r: patched as RigConfig | null, uuid: 'r1' as string | null } },
+    );
+    expect([...fake.wired]).toEqual(['hiclone']);
+    act(() => transport.play());
+    const sentBefore = syncs[0].sent.length;
+    rerender({ r: null, uuid: null });
+    expect(transport.isRunning()).toBe(false);
+    expect(fake.wired.size).toBe(0);
+    expect(syncs[0].sent.slice(sentBefore).filter((ev) => ev.type === 'transport')).toEqual([]); // the jam's other players keep playing
   });
 });
 

@@ -64,11 +64,21 @@ describe('JamService occupancy', () => {
     expect(svc.holderOf('hiclone')).toBe('bbb');
   });
 
-  it('releases the device after IDLE_MS without input', () => {
+  it('releases the device after IDLE_MS without input while another player is here', () => {
     svc.claim('hiclone');
-    vi.advanceTimersByTime(IDLE_MS + 5_000);
+    for (let t = 0; t <= IDLE_MS + 5_000; t += 5_000) {
+      sync.deliver({ type: 'presence', peer: 'ccc', holding: null });
+      vi.advanceTimersByTime(5_000);
+    }
     expect(lost).toBe(1);
     expect(svc.holderOf('hiclone')).toBeNull();
+  });
+
+  it('a player alone keeps the device past IDLE_MS', () => {
+    svc.claim('hiclone');
+    vi.advanceTimersByTime(IDLE_MS * 3);
+    expect(lost).toBe(0);
+    expect(svc.holderOf('hiclone')).toBe('bbb');
   });
 
   it('input holds off the idle release', () => {

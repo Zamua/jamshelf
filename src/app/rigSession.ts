@@ -76,12 +76,12 @@ export function useRigSession({ rig, rigUuid, live, audio, transport, focused, o
     setPatchMode(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rigUuid]);
+  // The audio graph mirrors the rig's cables: anything wired that this rig does not patch (a device
+  // that left it, or every cable once the route leaves the rig) is unwired.
   useEffect(() => {
-    const on = new Set(wires);
-    for (const id of rig?.instruments ?? []) {
-      if (on.has(id)) audio.wire(id);
-      else audio.unwire(id);
-    }
+    const on = new Set(rig ? wires.filter((id) => rig.instruments.includes(id)) : []);
+    for (const id of audio.wiredDevices()) if (!on.has(id)) audio.unwire(id);
+    for (const id of on) audio.wire(id);
   }, [wires, rig, audio]);
 
   // Made and disposed in one effect, never in render: StrictMode's mount-cleanup-mount then leaves a
@@ -137,6 +137,13 @@ export function useRigSession({ rig, rigUuid, live, audio, transport, focused, o
       offRemote();
     };
   }, [sync, transport, applyWires]);
+  // Leaving a rig stops its clock, so its drums don't play on in the shelf or a solo view. Declared
+  // after the broadcast effect, whose cleanup runs first, so the stop stays local and a jam's other
+  // players keep playing.
+  useEffect(() => {
+    if (!rigUuid) return;
+    return () => transport.stop();
+  }, [rigUuid, transport]);
 
   const toggleWire = useCallback(
     (id: string) => {
@@ -171,10 +178,19 @@ export function useRigSession({ rig, rigUuid, live, audio, transport, focused, o
   useEffect(() => {
     if (!jamSvc || !focused) return;
     const touch = () => jamSvc.touch();
+    // a held drag (a fader, the joystick) is playing too; sampled about once a second
+    let lastDrag = 0;
+    const drag = (e: PointerEvent) => {
+      if (e.buttons === 0 || e.timeStamp - lastDrag < 1000) return;
+      lastDrag = e.timeStamp;
+      touch();
+    };
     window.addEventListener('pointerdown', touch);
+    window.addEventListener('pointermove', drag);
     window.addEventListener('keydown', touch);
     return () => {
       window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('pointermove', drag);
       window.removeEventListener('keydown', touch);
     };
   }, [jamSvc, focused]);

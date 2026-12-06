@@ -1,10 +1,11 @@
 import { useRef } from 'react';
 import { RoundedBox, Text } from '@react-three/drei';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { FRONT_Z, STEP_ROW } from './layout';
 import { PALETTE, dim } from './palette';
 import { LABEL_FONT } from './fonts';
+import { usePress } from '../../../../shared/usePress';
 
 interface StepButtonProps {
   index: number;
@@ -39,11 +40,10 @@ export function StepButton({ index, x, color, active, playhead, power, onToggle,
   // LED is DARK until the step is active (orange) or the playhead passes (warm white)
   const ledColor = playhead ? PALETTE.playhead : active ? PALETTE.led : PALETTE.ledOff;
 
-  const tap = (e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
+  const tap = usePress(() => {
     resume();
     onToggle(index);
-  };
+  });
 
   return (
     <group position={[x, STEP_ROW.y, FRONT_Z]}>
@@ -59,9 +59,7 @@ export function StepButton({ index, x, color, active, playhead, power, onToggle,
           radius={0.03}
           smoothness={3}
           position={[0, 0, 0.06]}
-          onPointerDown={(e) => e.stopPropagation()}
-          onPointerUp={tap}
-          onPointerCancel={tap}
+          {...tap}
         >
           <meshStandardMaterial color={capColor} metalness={0.1} roughness={0.5} />
         </RoundedBox>

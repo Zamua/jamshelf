@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import type { ReactNode } from 'react';
 import { useThree } from '@react-three/fiber';
 import { RoundedBox, Text } from '@react-three/drei';
 import type { DeviceProps } from '../deviceProps';
@@ -28,6 +28,7 @@ import {
 import { PALETTE, dim } from './palette';
 import { BRAND_FONT, LABEL_FONT } from './fonts';
 import { TrackChannel } from './TrackChannel';
+import { usePress } from '../../../../shared/usePress';
 
 // A panel knob: a small label above, a dark disc, an indicator line. Non-interactive in the drafts.
 function Knob({ x, y, r, power, label }: { x: number; y: number; r: number; power: boolean; label: string }) {
@@ -87,7 +88,6 @@ export function Device({ vm, handlers }: DeviceProps) {
   const scale = Math.min(1, (visW * 0.94) / BODY.w, (visH * 0.94) / BODY.h);
   const on = vm.power;
   const loops = vm.tracks.filter((t) => t.state !== 'empty').length;
-  const transDown = useRef(0); // press-time for the transport buttons (tap vs hold)
 
   return (
     <group scale={scale}>
@@ -153,31 +153,10 @@ export function Device({ vm, handlers }: DeviceProps) {
               <circleGeometry args={[TRANSPORT_R + 0.022, 28]} />
               <meshStandardMaterial color="#0a0b0d" roughness={0.9} />
             </mesh>
-            <mesh
-              position={[0, 0, 0.03]}
-              rotation={[Math.PI / 2, 0, 0]}
-              onPointerDown={
-                act
-                  ? (e) => {
-                      e.stopPropagation();
-                      transDown.current = e.timeStamp;
-                    }
-                  : undefined
-              }
-              onPointerUp={
-                act
-                  ? (e) => {
-                      e.stopPropagation();
-                      if (!on) return;
-                      if (act.hold && e.timeStamp - transDown.current > 450) act.hold();
-                      else act.tap();
-                    }
-                  : undefined
-              }
-            >
+            <TransportCap act={act} on={on}>
               <cylinderGeometry args={[TRANSPORT_R, TRANSPORT_R * 1.04, 0.06, 28]} />
               <meshStandardMaterial color={on ? base : dim(base, 0.4)} emissive={lit ? base : '#000000'} emissiveIntensity={lit ? 1.1 : 0} toneMapped={false} metalness={0.15} roughness={0.42} />
-            </mesh>
+            </TransportCap>
             <Text font={LABEL_FONT} position={[0, -TRANSPORT_R - 0.078, 0.02]} fontSize={0.05} color={on ? PALETTE.inkDim : '#55575c'} anchorX="center" anchorY="middle" letterSpacing={0.02}>
               {b.label}
             </Text>
@@ -215,3 +194,22 @@ export function Device({ vm, handlers }: DeviceProps) {
 }
 
 export default Device;
+
+// One transport cap. A powered-off device ignores presses; an inert button (RUN) takes none.
+function TransportCap({ act, on, children }: { act?: { tap: () => void; hold?: () => void }; on: boolean; children: ReactNode }) {
+  const press = usePress(
+    () => {
+      if (on) act?.tap();
+    },
+    act?.hold
+      ? () => {
+          if (on) act.hold?.();
+        }
+      : undefined,
+  );
+  return (
+    <mesh position={[0, 0, 0.03]} rotation={[Math.PI / 2, 0, 0]} {...(act ? press : {})}>
+      {children}
+    </mesh>
+  );
+}

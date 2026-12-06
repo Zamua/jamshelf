@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { LoopEngine } from '../loopEngine';
 import type { Transport } from '../../../../../transport/transport';
+import type { LoopStore, SerializedLoops } from '../../../application/persistence';
 
 // A fake AudioContext + transport: enough to drive the control logic and the capture lifecycle
 // (audio blocks are fed by hand through the tap's onaudioprocess).
@@ -37,6 +38,7 @@ class FakeCtx {
   baseLatency = 0;
   destination = {};
   tap: Tap | null = null;
+  buffers: FakeBuffer[] = [];
   createGain() {
     return new FakeGain();
   }
@@ -46,10 +48,16 @@ class FakeCtx {
     return tap;
   }
   createBuffer(ch: number, len: number, rate: number) {
-    return new FakeBuffer(ch, len, rate);
+    const b = new FakeBuffer(ch, len, rate);
+    this.buffers.push(b);
+    return b;
   }
   createBufferSource() {
-    return { buffer: null, loop: false, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} };
+    // like the real node: a non-finite start time is a TypeError
+    const start = (t: number) => {
+      if (!Number.isFinite(t)) throw new TypeError('start time is not finite');
+    };
+    return { buffer: null, loop: false, onended: null, connect() {}, disconnect() {}, start, stop() {} };
   }
   // one block of input audio through the tap
   feed(samples: number) {
@@ -83,11 +91,11 @@ class FakeTransport {
   }
 }
 
-function rig() {
+function rig(store?: LoopStore) {
   const ctx = new FakeCtx();
   const transport = new FakeTransport();
   const node = new FakeGain() as unknown as AudioNode;
-  const e = new LoopEngine(ctx as unknown as AudioContext, node, node, transport as unknown as Transport);
+  const e = new LoopEngine(ctx as unknown as AudioContext, node, node, transport as unknown as Transport, store);
   return { e, ctx, transport };
 }
 const engine = () => rig().e;
@@ -164,3 +172,41 @@ describe('LoopEngine capture lifecycle', () => {
   });
 });
 
+describe('LoopEngine history and restore', () => {
+  it('undoing the clear of the last loop brings it back playing on its old grid', () => {
+    const { e, ctx } = rig();
+    e.button(0);
+    ctx.feed(BAR);
+    e.button(0); // a one-bar loop
+    e.clear(0);
+    expect(() => e.undo(0)).not.toThrow();
+    expect(e.view()[0].state).toBe('playing');
+    e.button(1);
+    ctx.feed(BAR - 1);
+    expect(e.view()[1].state).toBe('recording');
+    ctx.feed(1);
+    expect(e.view()[1].state).toBe('playing'); // closed at the restored one-bar length
+  });
+
+  it('loops saved at another sample rate are resampled onto the live grid', async () => {
+    const savedLen = 88200; // one bar at 120 bpm and 44.1 kHz
+    const saved: SerializedLoops = {
+      v: 1,
+      sampleRate: 44100,
+      loopLen: savedLen,
+      bars: 1,
+      tracks: [{ ch: [new Float32Array(savedLen), new Float32Array(savedLen)], level: 0.8, muted: false }, null, null, null, null],
+    };
+    const store: LoopStore = { load: async () => saved, save() {}, clear() {} };
+    const { e, ctx } = rig(store);
+    await new Promise((r) => setTimeout(r, 0));
+    const restored = ctx.buffers.at(-1)!;
+    expect(restored.sampleRate).toBe(48000);
+    expect(restored.length).toBe(BAR);
+    e.button(1);
+    ctx.feed(BAR - 1);
+    expect(e.view()[1].state).toBe('recording');
+    ctx.feed(1);
+    expect(e.view()[1].state).toBe('playing');
+  });
+});

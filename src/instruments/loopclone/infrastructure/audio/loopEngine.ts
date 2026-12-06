@@ -2,6 +2,7 @@ import { BEATS_PER_BAR, PPQN, type Transport } from '../../../../transport/trans
 import { DEFAULT_LEVEL, TRACK_COUNT, emptyStation, next, trackState, type Station, type StationEffect, type StationEvent } from '../../domain/loopStation';
 import { NullLoopStore, type LoopStore, type SerializedLoops } from '../../application/persistence';
 import type { LoopEnginePort, LoopTrackView } from '../../application/loopEnginePort';
+import { resample } from '../../domain/resample';
 
 // The LoopClone audio engine: taps the rig's shared input bus (the summed outputs of the devices
 // wired in), records it into per-track stereo loop buffers quantized to the shared beat, and plays
@@ -91,14 +92,16 @@ export class LoopEngine implements LoopEnginePort {
   }
 
   private applyRestore(s: SerializedLoops): void {
-    this.loopLenSamples = s.loopLen;
+    // every buffer lives at the context's rate, so a loop saved at another rate is resampled onto it
+    const len = Math.max(1, Math.round((s.loopLen * this.ctx.sampleRate) / s.sampleRate));
+    this.loopLenSamples = len;
     this.loopBars = s.bars;
     this.anchorTime = this.ctx.currentTime;
     s.tracks.forEach((st, i) => {
       if (!st || i >= TRACK_COUNT) return;
-      const buf = this.ctx.createBuffer(2, s.loopLen, s.sampleRate);
-      buf.getChannelData(0).set(st.ch[0].subarray(0, s.loopLen));
-      buf.getChannelData(1).set(st.ch[1].subarray(0, s.loopLen));
+      const buf = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+      buf.getChannelData(0).set(resample(st.ch[0].subarray(0, s.loopLen), len));
+      buf.getChannelData(1).set(resample(st.ch[1].subarray(0, s.loopLen), len));
       const t = this.tracks[i];
       t.buffer = buf;
       t.level = st.level;
@@ -229,7 +232,7 @@ export class LoopEngine implements LoopEnginePort {
   // Start (or restart) a track's loop source, phase-aligned to the loop grid.
   private startPlayback(i: number): void {
     const t = this.tracks[i];
-    if (!t.buffer) return;
+    if (!t.buffer || this.loopLenSamples <= 0) return;
     this.stopSource(t);
     const src = this.ctx.createBufferSource();
     src.buffer = t.buffer;
@@ -316,11 +319,23 @@ export class LoopEngine implements LoopEnginePort {
     t.buffer = null;
     t.muted = false;
     this.solos.delete(i);
-    if (this.tracks.every((x) => !x.buffer)) {
-      this.loopLenSamples = 0; // last loop gone -> the next record sets a fresh length
-      this.loopBars = 0;
-    }
+    this.forgetGridIfEmpty();
     this.persist();
+  }
+
+  // Last loop gone -> the next record sets a fresh length.
+  private forgetGridIfEmpty(): void {
+    if (this.tracks.some((x) => x.buffer)) return;
+    this.loopLenSamples = 0;
+    this.loopBars = 0;
+  }
+
+  // A loop brought back onto an empty station (undo a clear, redo a first take) sets the grid again.
+  private adoptGrid(buf: AudioBuffer): void {
+    if (this.loopLenSamples > 0) return;
+    this.loopLenSamples = buf.length;
+    this.loopBars = Math.max(1, Math.round(buf.length / this.barSamples()));
+    this.anchorTime = this.ctx.currentTime;
   }
 
   // --- undo / redo per track ---
@@ -340,8 +355,13 @@ export class LoopEngine implements LoopEnginePort {
     const [from, to] = step === 'undo' ? [t.undo, t.redo] : [t.redo, t.undo];
     to.push(t.buffer);
     t.buffer = from.pop() ?? null;
-    if (t.buffer) this.startPlayback(i);
-    else this.stopSource(t);
+    if (t.buffer) {
+      this.adoptGrid(t.buffer);
+      this.startPlayback(i);
+    } else {
+      this.stopSource(t);
+      this.forgetGridIfEmpty();
+    }
     this.persist();
   }
 

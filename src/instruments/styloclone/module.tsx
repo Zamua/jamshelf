@@ -13,5 +13,5 @@ export const stylocloneModule: InstrumentModule<ViewModel, DeviceHandlers> = {
   useInstrument: (enabled, _transport, audio) => useStylophone(enabled, audio),
   Device,
   Manual,
-  releaseOnMiss: (handlers) => handlers.onKeyUp(),
+  releaseOnMiss: () => {}, // the pointer guard in useStylophone releases a stylus that lifts in a gap
 };

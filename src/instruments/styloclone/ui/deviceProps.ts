@@ -10,9 +10,10 @@ export interface DeviceHandlers {
   resume(): void;
   // the stylus touched a key (MIDI note). Fired on pointer-down over a key AND when the
   // stylus is dragged onto a new key (the slur) - the controller de-dupes same-key repeats.
-  onKeyDown(midi: Midi): void;
+  // The pointer id says which finger holds the voice, so another one lifting leaves it sounding.
+  onKeyDown(midi: Midi, pointerId: number): void;
   // the stylus lifted off the keyboard
-  onKeyUp(): void;
+  onKeyUp(pointerId: number): void;
   // the front controls
   onVibratoToggle(): void; // the vibrato switch
   onVoiceCycle(): void; // the sound selector

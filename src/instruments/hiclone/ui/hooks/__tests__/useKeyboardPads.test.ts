@@ -14,7 +14,7 @@ class FakeTarget implements KeyboardPadTarget {
   }
 }
 
-const key = (type: 'keydown' | 'keyup', k: string) => window.dispatchEvent(new KeyboardEvent(type, { key: k }));
+const key = (type: 'keydown' | 'keyup', k: string) => window.dispatchEvent(new KeyboardEvent(type, { key: k, code: 'Digit' + k }));
 
 afterEach(cleanup);
 
@@ -41,6 +41,14 @@ describe('useKeyboardPads', () => {
     renderHook(() => useKeyboardPads(t, true));
     key('keydown', '5');
     window.dispatchEvent(new Event('blur'));
+    expect(t.held.size).toBe(0);
+  });
+
+  it('a key released with Shift held still silences its pad', () => {
+    const t = new FakeTarget();
+    renderHook(() => useKeyboardPads(t, true));
+    key('keydown', '1');
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: '!', code: 'Digit1', shiftKey: true }));
     expect(t.held.size).toBe(0);
   });
 

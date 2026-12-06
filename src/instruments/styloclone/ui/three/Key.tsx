@@ -32,16 +32,16 @@ export function Key({ midi, xw, yw, ww, hw, z, lit, power, handlers }: KeyProps)
   const down = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     handlers.resume();
-    handlers.onKeyDown(midi);
+    handlers.onKeyDown(midi, e.pointerId);
   };
   // R3F re-raycasts every pointer move (implicit capture during a drag), so onPointerEnter fires as
   // the stylus slides onto another key. Gate on a held button for the slur.
   const enter = (e: ThreeEvent<PointerEvent>) => {
-    if (e.buttons > 0) handlers.onKeyDown(midi);
+    if (e.buttons > 0) handlers.onKeyDown(midi, e.pointerId);
   };
   const up = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
-    handlers.onKeyUp();
+    handlers.onKeyUp(e.pointerId);
   };
 
   return (

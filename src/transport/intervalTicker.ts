@@ -18,10 +18,11 @@ export class IntervalTicker {
   private timer: ReturnType<typeof setInterval> | null = null;
   private anchorMs = 0; // wall time of the anchor
   private pulsesSinceAnchor = 0; // advances issued since the anchor
+  private readonly unsubscribe: () => void;
 
   constructor(transport: Transport) {
     this.transport = transport;
-    transport.onChange(() => this.sync());
+    this.unsubscribe = transport.onChange(() => this.sync());
     this.sync();
   }
 
@@ -58,6 +59,7 @@ export class IntervalTicker {
   }
 
   dispose(): void {
+    this.unsubscribe();
     this.clear();
   }
 }

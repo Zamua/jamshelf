@@ -78,9 +78,12 @@ export function Experience() {
 
   // ONE shared master clock for the whole app: every synced instrument slaves its timing to it, so
   // "solo is a rig of one" (a single instrument plays against the same Transport a rig shares). The
-  // IntervalTicker drives it in real time. Created once, lives for the app's life.
+  // IntervalTicker drives it in real time.
   const transport = useMemo(() => new Transport(), []);
-  useMemo(() => new IntervalTicker(transport), [transport]);
+  useEffect(() => {
+    const ticker = new IntervalTicker(transport);
+    return () => ticker.dispose();
+  }, [transport]);
   // ONE shared audio graph for the whole app (like the Transport): every device runs on this one
   // AudioContext, so its output can be routed into the looper (Web Audio can't cross contexts).
   const rigAudio = useMemo(() => new RigAudio(), []);

@@ -59,4 +59,16 @@ describe('IntervalTicker (self-correcting to the wall clock)', () => {
     vi.advanceTimersByTime(60);
     expect(t.position().pulse).toBe(atStop); // frozen (the ticker doesn't advance a stopped clock)
   });
+  it('a disposed ticker never drives the transport again, even after a later play', () => {
+    vi.useFakeTimers();
+    let clock = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+
+    const t = new Transport();
+    new IntervalTicker(t).dispose();
+    t.play();
+    clock = 1500;
+    vi.advanceTimersByTime(60);
+    expect(t.position().pulse).toBe(0);
+  });
 });

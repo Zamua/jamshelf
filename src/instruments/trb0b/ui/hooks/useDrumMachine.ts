@@ -5,8 +5,7 @@ import type { ViewModel } from '../../application/state';
 import { WebAudioDrums } from '../../infrastructure/audio/webAudioDrums';
 import { LocalSettingsStore } from '../../../../shared/storage';
 import type { DrumSettings } from '../../application/ports';
-import { Transport } from '../../../../transport/transport';
-import { IntervalTicker } from '../../../../transport/intervalTicker';
+import type { Transport } from '../../../../transport/transport';
 import type { SharedAudio } from '../../../../rig/rigAudio';
 import { VOICES, STEPS } from '../../domain/sequencer';
 import type { DeviceHandlers } from '../deviceProps';
@@ -14,16 +13,12 @@ import type { DeviceHandlers } from '../deviceProps';
 // React adapter for the framework-agnostic DrumMachineController: owns the controller, mirrors its
 // ViewModel into React state, exposes DeviceHandlers, and adds desktop keys. Space = play/stop,
 // digits 1-8 pick a voice, and the space is left for the step buttons on the device.
-//
-// `transport` is the shared master clock when in a rig; solo, the instrument spins up its own
-// (with a ticker) - "solo is a rig of one". START toggles whichever Transport it was handed.
-export function useDrumMachine(enabled = true, transport?: Transport, audio?: SharedAudio) {
+// START toggles the shared Transport it was handed.
+export function useDrumMachine(enabled: boolean, transport: Transport, audio?: SharedAudio) {
   const controller = useMemo(() => {
     const ns = trb0bManifest.id;
     const synth = new WebAudioDrums(audio, ns);
-    const t = transport ?? new Transport();
-    if (!transport) new IntervalTicker(t); // solo: drive our own transport in real time
-    return new DrumMachineController(synth, t, new LocalSettingsStore<DrumSettings>(ns));
+    return new DrumMachineController(synth, transport, new LocalSettingsStore<DrumSettings>(ns));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport]);
   const [vm, setVm] = useState<ViewModel>(() => controller.getState());

@@ -32,10 +32,10 @@ interface Track {
 export class LoopEngine implements LoopEnginePort {
   private readonly ctx: AudioContext;
   private readonly transport: Transport;
+  private readonly input: AudioNode;
   private readonly tap: ScriptProcessorNode;
   private readonly tracks: Track[];
   private readonly listeners = new Set<() => void>();
-  private readonly offPos: () => void;
 
   private station: Station = emptyStation(); // which tracks hold loops + the one take in flight
   private loopLenSamples = 0; // set by the first recorded track
@@ -55,6 +55,7 @@ export class LoopEngine implements LoopEnginePort {
   constructor(ctx: AudioContext, input: AudioNode, out: AudioNode, transport: Transport, store?: LoopStore) {
     this.ctx = ctx;
     this.transport = transport;
+    this.input = input;
     this.store = store ?? new NullLoopStore();
     this.tracks = Array.from({ length: TRACK_COUNT }, () => {
       const gain = ctx.createGain();
@@ -62,15 +63,31 @@ export class LoopEngine implements LoopEnginePort {
       gain.connect(out);
       return { buffer: null, source: null, gain, level: DEFAULT_LEVEL, muted: false, undo: [], redo: [] };
     });
-    // tap the input bus (record only); a silent sink keeps the ScriptProcessor running
-    const tap = ctx.createScriptProcessor(TAP_SIZE, 2, 2);
-    tap.onaudioprocess = (e) => this.onAudio(e);
-    input.connect(tap);
-    tap.connect(ctx.destination);
-    this.tap = tap;
-    // watch the beat: an armed track starts capturing on the next bar downbeat (aligns to the drums)
-    this.offPos = transport.onPosition(() => this.onPulse());
+    this.tap = ctx.createScriptProcessor(TAP_SIZE, 2, 2); // connected while attached
     void this.load();
+  }
+
+  // Live while mounted: tap the input bus (record only; a silent sink keeps the ScriptProcessor
+  // running) and watch the beat (an armed track starts capturing on the next bar downbeat). Returns
+  // the detach, which stops playback and writes a pending save. Attach and detach pair in one effect,
+  // so StrictMode's mount-cleanup-mount leaves the engine attached instead of disposed.
+  attach(): () => void {
+    this.tap.onaudioprocess = (e) => this.onAudio(e);
+    this.input.connect(this.tap);
+    this.tap.connect(this.ctx.destination);
+    const offPos = this.transport.onPosition(() => this.onPulse());
+    return () => {
+      offPos();
+      this.flushSave();
+      this.tracks.forEach((t) => this.stopSource(t));
+      this.tap.onaudioprocess = null;
+      try {
+        this.input.disconnect(this.tap);
+        this.tap.disconnect();
+      } catch {
+        /* already disconnected */
+      }
+    };
   }
 
   // --- persistence: loops survive a reload (loaded STOPPED, iOS needs a gesture before audio) ---
@@ -125,11 +142,16 @@ export class LoopEngine implements LoopEnginePort {
   // Debounced so a fader drag (many setLevel calls) coalesces into one write of the (heavy) PCM.
   private persist(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      if (this.tracks.some((t) => t.buffer)) this.store.save(this.serialize());
-      else this.store.clear();
-    }, 250);
+    this.saveTimer = setTimeout(() => this.writeNow(), 250);
+  }
+  private flushSave(): void {
+    if (this.saveTimer) this.writeNow();
+  }
+  private writeNow(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    if (this.tracks.some((t) => t.buffer)) this.store.save(this.serialize());
+    else this.store.clear();
   }
 
   // The station's only door: apply the transition, then perform its effects.
@@ -379,19 +401,6 @@ export class LoopEngine implements LoopEnginePort {
   }
   canUndo(i: number): boolean {
     return this.tracks[i].undo.length > 0;
-  }
-
-  dispose(): void {
-    if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.offPos();
-    this.tracks.forEach((t) => this.stopSource(t));
-    this.listeners.clear();
-    try {
-      this.tap.disconnect();
-      this.tap.onaudioprocess = null;
-    } catch {
-      /* ignore */
-    }
   }
 
   private copyBuffer(b: AudioBuffer): AudioBuffer {

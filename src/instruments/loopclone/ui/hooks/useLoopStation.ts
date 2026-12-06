@@ -25,7 +25,7 @@ export function useLoopStation(_enabled: boolean, transport: Transport, audio?: 
   const [vm, setVm] = useState<ViewModel>(() => controller.getState());
 
   useEffect(() => controller.subscribe(setVm), [controller]);
-  useEffect(() => () => controller.dispose(), [controller]);
+  useEffect(() => controller.attach(), [controller]);
 
   const handlers: DeviceHandlers = useMemo(
     () => ({

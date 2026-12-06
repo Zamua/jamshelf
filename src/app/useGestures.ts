@@ -64,6 +64,8 @@ export function useCarouselSwipe(enabled: boolean, count: number, carousel: RefO
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      // a press that turned the swipe off (e.g. tapping Build) never sees its pointerup: settle now
+      up();
     };
   }, [enabled, count, carousel, onSettle]);
 }

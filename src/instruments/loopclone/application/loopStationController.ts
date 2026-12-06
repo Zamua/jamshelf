@@ -17,8 +17,19 @@ export class LoopStationController {
   constructor(transport: Transport, engine: LoopEnginePort) {
     this.transport = transport;
     this.engine = engine;
-    this.transport.onChange(() => this.publish()); // reflect tempo / play state on the top panel
-    this.engine.onChange(() => this.publish());
+  }
+
+  // Live while mounted: reflect tempo / play state and engine changes, and attach the engine. The
+  // returned function undoes all of it, so a remount (StrictMode, a new audio graph) leaks nothing.
+  attach(): () => void {
+    const offTransport = this.transport.onChange(() => this.publish());
+    const offEngine = this.engine.onChange(() => this.publish());
+    const detachEngine = this.engine.attach();
+    return () => {
+      offTransport();
+      offEngine();
+      detachEngine();
+    };
   }
 
   subscribe(cb: Listener): () => void {
@@ -116,10 +127,5 @@ export class LoopStationController {
   togglePower(): void {
     this.power = !this.power;
     this.publish();
-  }
-
-
-  dispose(): void {
-    this.engine.dispose();
   }
 }

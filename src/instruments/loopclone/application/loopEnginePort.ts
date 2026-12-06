@@ -20,7 +20,7 @@ export interface LoopEnginePort {
   view(): LoopTrackView[];
   canUndo(i: number): boolean;
   onChange(cb: () => void): () => void; // async changes (a capture closing on the beat, a restore)
-  dispose(): void;
+  attach(): () => void; // go live (input tap, beat watch); the returned function detaches
 }
 
 // No audio graph to record from (a shelf thumbnail, tests): every track stays empty and silent.
@@ -42,5 +42,7 @@ export class NullLoopEngine implements LoopEnginePort {
   onChange(): () => void {
     return () => {};
   }
-  dispose(): void {}
+  attach(): () => void {
+    return () => {};
+  }
 }

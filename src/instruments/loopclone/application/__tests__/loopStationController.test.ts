@@ -35,3 +35,19 @@ describe('LoopStationController tapTempo', () => {
     expect(t.getBpm()).toBe(150);
   });
 });
+
+describe('LoopStationController attach', () => {
+  it('detaching stops following the transport, so a remount leaks no listener', () => {
+    const t = new Transport();
+    const c = new LoopStationController(t, new NullLoopEngine());
+    const seen: number[] = [];
+    c.subscribe((vm) => seen.push(vm.bpm));
+    seen.length = 0;
+    const detach = c.attach();
+    t.setBpm(100);
+    expect(seen).toEqual([100]);
+    detach();
+    t.setBpm(110);
+    expect(seen).toEqual([100]);
+  });
+});

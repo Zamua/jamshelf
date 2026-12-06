@@ -96,6 +96,7 @@ function rig(store?: LoopStore) {
   const transport = new FakeTransport();
   const node = new FakeGain() as unknown as AudioNode;
   const e = new LoopEngine(ctx as unknown as AudioContext, node, node, transport as unknown as Transport, store);
+  e.attach();
   return { e, ctx, transport };
 }
 const engine = () => rig().e;
@@ -208,5 +209,29 @@ describe('LoopEngine history and restore', () => {
     expect(e.view()[1].state).toBe('recording');
     ctx.feed(1);
     expect(e.view()[1].state).toBe('playing');
+  });
+});
+
+describe('LoopEngine attach', () => {
+  it("StrictMode's attach, detach, attach leaves the engine recording", () => {
+    const ctx = new FakeCtx();
+    const transport = new FakeTransport();
+    const node = new FakeGain() as unknown as AudioNode;
+    const e = new LoopEngine(ctx as unknown as AudioContext, node, node, transport as unknown as Transport);
+    e.attach()();
+    e.attach();
+    e.button(0);
+    ctx.feed(BAR);
+    e.button(0);
+    expect(e.view()[0].state).toBe('playing');
+  });
+
+  it('a detached engine captures nothing', () => {
+    const ctx = new FakeCtx();
+    const transport = new FakeTransport();
+    const node = new FakeGain() as unknown as AudioNode;
+    const e = new LoopEngine(ctx as unknown as AudioContext, node, node, transport as unknown as Transport);
+    e.attach()();
+    expect(ctx.tap?.onaudioprocess).toBeNull();
   });
 });

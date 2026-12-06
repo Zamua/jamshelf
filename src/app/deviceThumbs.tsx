@@ -5,18 +5,13 @@ import { StudioLights } from '../shared/StudioLights';
 import { Transport } from '../transport/transport';
 import { INSTRUMENTS, instrumentById } from '../instruments/registry';
 import type { AnyInstrumentModule } from '../shared/instrument';
+import { thumbCache as cache } from './deviceThumbCache';
 
 // Device thumbnails, generated AT RUNTIME from the live 3D models (no committed assets, no build
 // step): each device is rendered once into a hidden offscreen canvas and captured to a PNG data
 // URL, cached for the session. Tweak a model or add an instrument and its thumbnail is simply
 // regenerated on the next load - always in sync, zero manual work. The forge mounts on idle (before
 // the drawer is ever opened, so there's no flash), renders each device once, then retires.
-
-const cache = new Map<string, string>(); // instrument id -> PNG data URL
-
-export function getDeviceThumb(id: string): string | undefined {
-  return cache.get(id);
-}
 
 const CAPTURE_FRAME = 5; // give <Bounds> a couple frames to fit + the lights/env to settle first
 

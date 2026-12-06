@@ -237,8 +237,9 @@ export class SynthController {
   looperStop(): void {
     if (!this.power) return;
     if (this.looper.view().countdown > 0) this.looper.toggleStop(); // cancel the in-progress take
-    else if (!this.transport.isFreeRun()) (this.transport.isRunning() ? this.transport.stop() : this.transport.play());
-    else this.looper.toggleStop();
+    else if (this.transport.isFreeRun()) this.looper.toggleStop();
+    else if (this.transport.isRunning()) this.transport.stop();
+    else this.transport.play();
     // Flash STOPPED once on the way into a stop, then let the screen fall back to the
     // live key/scale (the flash auto-reverts) so the word doesn't obstruct the OLED.
     if (this.looper.view().stopped) this.flash('STOPPED', 900);

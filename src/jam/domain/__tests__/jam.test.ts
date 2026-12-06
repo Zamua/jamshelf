@@ -105,16 +105,25 @@ describe('nextJam (the session lifecycle)', () => {
     expect(holderOf(j, 'hiclone')).toBe('me');
   });
 
-  it('a heartbeat announces, and releases a device held past IDLE_MS without input', () => {
+  it('a heartbeat announces, and releases a device held past IDLE_MS without input while others are here', () => {
     let t = nextJam(start(), { type: 'claim', device: 'trb0b' }, 0);
+    t = nextJam(t.jam, { type: 'presence', peer: 'you', holding: null }, IDLE_MS);
     t = nextJam(t.jam, { type: 'tick' }, IDLE_MS);
     expect(t.effects.map((f) => f.kind)).toEqual(['announce']);
     t = nextJam(t.jam, { type: 'input' }, IDLE_MS);
+    t = nextJam(t.jam, { type: 'presence', peer: 'you', holding: null }, IDLE_MS * 2);
     t = nextJam(t.jam, { type: 'tick' }, IDLE_MS * 2);
     expect(holderOf(t.jam, 'trb0b')).toBe('me');
     t = nextJam(t.jam, { type: 'tick' }, IDLE_MS * 2 + 1);
     expect(holderOf(t.jam, 'trb0b')).toBeNull();
     expect(t.effects.map((f) => f.kind)).toEqual(['announce', 'lost']);
+  });
+
+  it('a player alone keeps the device however long they idle', () => {
+    let t = nextJam(start(), { type: 'claim', device: 'trb0b' }, 0);
+    t = nextJam(t.jam, { type: 'tick' }, IDLE_MS * 5);
+    expect(holderOf(t.jam, 'trb0b')).toBe('me');
+    expect(t.effects.map((f) => f.kind)).toEqual(['announce']);
   });
 
   it('a heartbeat forgets silent peers, and a leave forgets one at once', () => {

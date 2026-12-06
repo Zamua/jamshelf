@@ -140,7 +140,9 @@ export function nextJam(jam: Jam, e: JamEvent, now: number): JamTransition {
       return { jam: { ...jam, lastInput: now }, effects: [] };
     case 'tick': {
       const pruned = pruneMembers(jam, now);
-      if (heldBy(pruned, jam.self) !== null && idleExpired(jam.lastInput, now)) {
+      // the idle release frees a device for someone else, so a player alone keeps theirs
+      const othersHere = Object.keys(pruned.members).some((p) => p !== jam.self);
+      if (othersHere && heldBy(pruned, jam.self) !== null && idleExpired(jam.lastInput, now)) {
         return { jam: release(pruned, jam.self, now), effects: [{ kind: 'announce' }, { kind: 'lost' }] };
       }
       return { jam: pruned, effects: [{ kind: 'announce' }] };

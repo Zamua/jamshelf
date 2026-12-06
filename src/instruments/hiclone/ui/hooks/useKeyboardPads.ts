@@ -7,10 +7,10 @@ export interface KeyboardPadTarget {
   releasePad(voiceId: string): void;
 }
 
-// A digit key '1'..'7' -> its scale degree, anything else -> null.
-function keyToDegree(key: string): Degree | null {
-  if (key >= '1' && key <= '7') return Number(key) as Degree;
-  return null;
+// The digit keys 1..7 (by physical key, so Shift never changes it) -> a scale degree, else null.
+function keyToDegree(code: string): Degree | null {
+  const m = /^Digit([1-7])$/.exec(code);
+  return m ? (Number(m[1]) as Degree) : null;
 }
 
 // Desktop play: number keys 1..7 press/release the seven pads. Voice ids 'k1'..'k7' keep keyboard
@@ -28,14 +28,14 @@ export function useKeyboardPads(target: KeyboardPadTarget, enabled: boolean): vo
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      const degree = keyToDegree(e.key);
+      const degree = keyToDegree(e.code);
       if (degree === null) return;
       target.resume();
       held.add('k' + degree);
       target.pressPad('k' + degree, degree);
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      const degree = keyToDegree(e.key);
+      const degree = keyToDegree(e.code);
       if (degree !== null) release('k' + degree);
     };
     window.addEventListener('keydown', onKeyDown);

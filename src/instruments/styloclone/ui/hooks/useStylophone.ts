@@ -36,7 +36,7 @@ export function useStylophone(enabled = true, audio?: SharedAudio) {
     const ns = stylocloneManifest.id;
     const synth = new WebAudioStylophone(audio, ns);
     return new StylophoneController(synth, new LocalSettingsStore<StylophoneSettings>(ns));
-  }, []);
+  }, [audio]);
   const [vm, setVm] = useState<ViewModel>(() => controller.getState());
 
   useEffect(() => controller.subscribe(setVm), [controller]);

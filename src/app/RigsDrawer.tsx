@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { RigSummary } from '../rig/rigStore';
 import { instrumentById } from '../instruments/registry';
-import { getDeviceThumb } from './deviceThumbs';
+import { getDeviceThumb } from './deviceThumbCache';
 
 // The sheet is SHEET_VH tall; its two open detents show DEFAULT_VH (the resting height) or the
 // whole thing (full). translateY slides it: 0 = full, (SHEET-DEFAULT) = default, SHEET = dismissed.

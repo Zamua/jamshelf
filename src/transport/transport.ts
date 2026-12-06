@@ -111,7 +111,8 @@ export class Transport {
     for (const cb of this.positionSubs) cb();
   }
   toggle(): void {
-    this.running ? this.pause() : this.play(); // play/pause
+    if (this.running) this.pause();
+    else this.play();
   }
   // Reset the position to the downbeat (bar 1) WITHOUT changing the running state. Used when a
   // context resets - e.g. entering a rig after solo free-run left the counter far along. Refuses

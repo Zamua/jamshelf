@@ -9,8 +9,7 @@ import { IdbRecord, LocalSettingsStore, migrateSettingsNamespace } from '../../.
 import { parseSerializedLooper, type SettingsSnapshot } from '../../application/persistence';
 import type { Quality } from '../../domain/music';
 import type { DeviceHandlers } from '../three/deviceProps';
-import { Transport } from '../../../../transport/transport';
-import { IntervalTicker } from '../../../../transport/intervalTicker';
+import type { Transport } from '../../../../transport/transport';
 import type { SharedAudio } from '../../../../rig/rigAudio';
 import { useKeyboardPads } from './useKeyboardPads';
 
@@ -80,7 +79,7 @@ function joyQuality(x: number, y: number, prev: Quality): Quality {
 // instance, mirrors its ViewModel into React state, exposes DeviceHandlers, and
 // adds desktop keyboard play. The glissando itself is delivered by the 3D pad
 // meshes calling onPadMove -> controller.movePad; nothing here needs to know.
-export function useSynth(enabled = true, transport?: Transport, audio?: SharedAudio) {
+export function useSynth(enabled: boolean, transport: Transport, audio?: SharedAudio) {
   const controller = useMemo(() => {
     // The real synth plays audio; the audio looper taps its rendered output and
     // loops it back through a separate (untapped) bus, so each recorded layer is
@@ -91,9 +90,7 @@ export function useSynth(enabled = true, transport?: Transport, audio?: SharedAu
     // state: loops in IndexedDB (audio is too big for localStorage), durable settings in
     // localStorage. Both restore on reload / PWA reopen.
     migrateSettingsNamespace('hichord', ns); // carry prefs from the instrument's former id
-    // The shared master clock (a rig); solo, spin up our own with a ticker - solo is a rig of one.
-    const t = transport ?? new Transport();
-    if (!transport) new IntervalTicker(t);
+    const t = transport;
     // The looper drives the rig on record via this narrow control: suspend halts the clock for the
     // count-in; resumeFromTop rewinds to bar 1 and plays it - but only PLAYS if not free-running, so
     // a solo HiClone (free-run, for its arp) resumes free-running from bar 1 without waking the

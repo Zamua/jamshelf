@@ -2,8 +2,7 @@ import { loopcloneManifest } from '../../manifest';
 import { useEffect, useMemo, useState } from 'react';
 import { LoopStationController } from '../../application/loopStationController';
 import type { ViewModel } from '../../application/state';
-import { Transport } from '../../../../transport/transport';
-import { IntervalTicker } from '../../../../transport/intervalTicker';
+import type { Transport } from '../../../../transport/transport';
 import type { SharedAudio } from '../../../../rig/rigAudio';
 import { IdbRecord } from '../../../../shared/storage';
 import { parseSerializedLoops } from '../../application/persistence';
@@ -12,12 +11,10 @@ import { NullLoopEngine } from '../../application/loopEnginePort';
 import type { DeviceHandlers } from '../deviceProps';
 
 // React adapter for the LoopStationController: owns the controller, mirrors its ViewModel to React
-// state, exposes DeviceHandlers. In a rig it slaves to the shared Transport; solo it spins its own
-// ("solo is a rig of one"). With no shared audio graph (a shelf thumbnail) the engine is inert.
-export function useLoopStation(_enabled = true, transport?: Transport, audio?: SharedAudio) {
+// state, exposes DeviceHandlers. It slaves to the shared Transport. With no shared audio graph (a shelf thumbnail) the engine is inert.
+export function useLoopStation(_enabled: boolean, transport: Transport, audio?: SharedAudio) {
   const controller = useMemo(() => {
-    const t = transport ?? new Transport();
-    if (!transport) new IntervalTicker(t);
+    const t = transport;
     // loops persist to IndexedDB per instrument namespace
     const engine = audio
       ? new LoopEngine(audio.ctx, audio.looperInput, audio.loopOut, t, new IdbRecord(`${loopcloneManifest.id}:loops`, parseSerializedLoops))

@@ -7,11 +7,12 @@ import { WebAudioLooper } from '../../infrastructure/audio/webAudioLooper';
 import type { TransportControl } from '../../application/ports';
 import { IdbRecord, LocalSettingsStore, migrateSettingsNamespace } from '../../../../shared/storage';
 import { parseSerializedLooper, type SettingsSnapshot } from '../../application/persistence';
-import type { Degree, Quality } from '../../domain/music';
+import type { Quality } from '../../domain/music';
 import type { DeviceHandlers } from '../three/deviceProps';
 import { Transport } from '../../../../transport/transport';
 import { IntervalTicker } from '../../../../transport/intervalTicker';
 import type { SharedAudio } from '../../../../rig/rigAudio';
+import { useKeyboardPads } from './useKeyboardPads';
 
 // The joystick only registers a direction when pushed almost FULLY to it, and only
 // disengages once it springs most of the way back. Two thresholds (engage high,
@@ -75,12 +76,6 @@ function joyQuality(x: number, y: number, prev: Quality): Quality {
   return best !== null && bestGap <= DIR_HALF_WIDTH ? best : prev;
 }
 
-// A digit key '1'..'7' -> its scale degree, anything else -> null.
-function keyToDegree(key: string): Degree | null {
-  if (key >= '1' && key <= '7') return Number(key) as Degree;
-  return null;
-}
-
 // React adapter for the framework-agnostic SynthController: owns the controller
 // instance, mirrors its ViewModel into React state, exposes DeviceHandlers, and
 // adds desktop keyboard play. The glissando itself is delivered by the 3D pad
@@ -137,30 +132,7 @@ export function useSynth(enabled = true, transport?: Transport, audio?: SharedAu
     };
   }, [controller]);
 
-  // Desktop play: number keys 1..7 press/release the seven pads. The synthetic
-  // voiceId ('k1'..'k7') keeps keyboard voices independent from touch voices, so
-  // a chord can be held by keys and fingers at once. First keypress unlocks audio.
-  useEffect(() => {
-    if (!enabled) return; // only the ACTIVE instrument responds to the desktop keyboard
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; // ignore auto-repeat + shortcuts
-      const degree = keyToDegree(e.key);
-      if (degree === null) return;
-      controller.resume();
-      controller.pressPad('k' + degree, degree);
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      const degree = keyToDegree(e.key);
-      if (degree === null) return;
-      controller.releasePad('k' + degree);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [controller, enabled]);
+  useKeyboardPads(controller, enabled);
 
   const handlers: DeviceHandlers = useMemo(() => {
     // Joystick while a menu is open: exactly ONE discrete step per flick. The
